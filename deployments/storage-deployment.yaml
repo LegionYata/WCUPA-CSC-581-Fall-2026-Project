@@ -6,9 +6,9 @@ metadata:
     app: storage
     project: csc581-pipeline
 spec:
-  replicas: 1   # single replica: emptyDir is per-Pod, so data is NOT shared or persistent (PVC in Milestone 3)
+  replicas: 1   
   strategy:
-    type: Recreate
+    type: Recreate   # old Pod releases the volume before the new one mounts it
   selector:
     matchLabels:
       app: storage
@@ -18,6 +18,10 @@ spec:
         app: storage
         project: csc581-pipeline
     spec:
+      # Pin to the node that holds the hostPath PV (persistence/storage-pv.yaml),
+      # so a restarted or recreated Pod remounts the same data.
+      nodeSelector:
+        kubernetes.io/hostname: node2
       containers:
         - name: storage
           image: python:3.11-slim
@@ -36,7 +40,7 @@ spec:
               mountPath: /app
               readOnly: true
             - name: data
-              mountPath: /data
+              mountPath: /data   # raw/ uploads, processed/ outputs, results/ prediction JSON
           readinessProbe:
             httpGet: { path: /healthz, port: 8083 }
             initialDelaySeconds: 3
@@ -53,4 +57,5 @@ spec:
           configMap:
             name: pipeline-code
         - name: data
-          emptyDir: {}   # ephemeral: wiped whenever the Pod is deleted
+          persistentVolumeClaim:
+            claimName: storage-pvc   # persistent
