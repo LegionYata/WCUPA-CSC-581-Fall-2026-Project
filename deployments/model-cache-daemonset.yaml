@@ -1,0 +1,146 @@
+# Node-local model cache for the inference service (MobileNet-SSD + OpenCV/NumPy).
+#
+# Why a DaemonSet on hostNetwork: on the FABRIC slice, normal Pods have NO outbound DNS
+# ("Temporary failure in name resolution" for pypi.org), but Pods with hostNetwork: true and
+# dnsPolicy: Default use the node's own network/resolver and can reach PyPI and GitHub.
+
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: model-cache
+  labels:
+    app: model-cache
+    project: csc581-pipeline
+spec:
+  selector:
+    matchLabels:
+      app: model-cache
+  template:
+    metadata:
+      labels:
+        app: model-cache
+        project: csc581-pipeline
+    spec:
+      hostNetwork: true          # node network -> outbound DNS/internet works
+      dnsPolicy: Default         # use the node's /etc/resolv.conf, not cluster DNS
+      # Run on every node, including node1 (control-plane/etcd), because inference
+      # replicas can be scheduled there too.
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+        - key: node-role.kubernetes.io/master
+          operator: Exists
+          effect: NoSchedule
+        - key: node-role.kubernetes.io/etcd
+          operator: Exists
+          effect: NoExecute
+        - key: CriticalAddonsOnly
+          operator: Exists
+      # ---- init: install OpenCV/NumPy and download MobileNet-SSD into the hostPath ----
+      initContainers:
+        - name: fetch-model
+          image: python:3.11-slim
+          env:
+            - name: CACHE_DIR
+              value: /opt/csc581-model
+            # chuanqi305/MobileNet-SSD pinned to commit bb17b6c3eef36d80be441ae8e5339be66e8e3b7a
+            - name: MODEL_BASE_URL
+              value: https://raw.githubusercontent.com/chuanqi305/MobileNet-SSD/bb17b6c3eef36d80be441ae8e5339be66e8e3b7a
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              PYLIB="$CACHE_DIR/pylib"
+              mkdir -p "$CACHE_DIR"
+              if [ -f "$PYLIB/.installed" ]; then
+                echo "python packages already installed in $PYLIB"
+              else
+                rm -f "$CACHE_DIR/READY"
+                TMP="$CACHE_DIR/pylib.tmp"
+                rm -rf "$TMP" "$PYLIB"
+                pip install --no-cache-dir --disable-pip-version-check --target "$TMP" \
+                  opencv-python-headless==4.10.0.84 numpy==1.26.4
+                PYTHONPATH="$TMP" python -c "import cv2, numpy; print('opencv', cv2.__version__, 'numpy', numpy.__version__)"
+                touch "$TMP/.installed"
+                mv "$TMP" "$PYLIB"
+                echo "python packages installed in $PYLIB"
+              fi
+              python - <<'PY'
+              import hashlib, os, sys, urllib.request
+              base = os.environ["MODEL_BASE_URL"]
+              cache = os.environ["CACHE_DIR"]
+              d = os.path.join(cache, "models")
+              files = {  # name -> sha256 (verified; the .caffemodel is ~23 MB, not a git-LFS pointer)
+                  "deploy.prototxt": "2d180f723b3109e21f8287f6b3c691390d07b60eed998327cd3259ffa0e50608",
+                  "mobilenet_iter_73000.caffemodel": "52eed8be80522c152a17fb56740de705b79881bde1a167e0e747310523685fc7",
+              }
+              def sha(p):
+                  h = hashlib.sha256()
+                  with open(p, "rb") as f:
+                      for chunk in iter(lambda: f.read(1 << 20), b""):
+                          h.update(chunk)
+                  return h.hexdigest()
+              os.makedirs(d, exist_ok=True)
+              for name, want in files.items():
+                  path = os.path.join(d, name)
+                  if os.path.exists(path) and sha(path) == want:
+                      print(f"{name}: already present, checksum OK")
+                      continue
+                  try:
+                      os.remove(os.path.join(cache, "READY"))  # cache is being repaired
+                  except FileNotFoundError:
+                      pass
+                  for attempt in range(1, 4):
+                      try:
+                          urllib.request.urlretrieve(f"{base}/{name}", path + ".part")
+                          break
+                      except Exception as e:
+                          print(f"download {name} attempt {attempt}/3 failed: {e!r}", file=sys.stderr)
+                          if attempt == 3:
+                              sys.exit(f"FATAL: could not download {base}/{name}")
+                  got = sha(path + ".part")
+                  if got != want:
+                      os.remove(path + ".part")
+                      sys.exit(f"FATAL: checksum mismatch for {name}: got {got}, want {want}")
+                  os.replace(path + ".part", path)
+                  print(f"{name}: downloaded, {os.path.getsize(path)} bytes, checksum OK")
+              PY
+              # Everything verified -> publish the READY marker atomically.
+              {
+                echo "opencv-python-headless==4.10.0.84 numpy==1.26.4"
+                echo "MobileNet-SSD bb17b6c3eef36d80be441ae8e5339be66e8e3b7a"
+                date -u +%Y-%m-%dT%H:%M:%SZ
+              } > "$CACHE_DIR/READY.tmp"
+              mv "$CACHE_DIR/READY.tmp" "$CACHE_DIR/READY"
+              echo "model cache READY in $CACHE_DIR on node $(hostname)"
+          volumeMounts:
+            - name: model-cache
+              mountPath: /opt/csc581-model
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+      containers:
+        # Tiny long-running container: keeps the DaemonSet Running (easy evidence with
+        # `kubectl get ds,pods -l app=model-cache -o wide`) and reports Ready only while
+        # the READY marker exists on this node.
+        - name: cache-holder
+          image: python:3.11-slim
+          command: ["sleep", "infinity"]
+          volumeMounts:
+            - name: model-cache
+              mountPath: /opt/csc581-model
+              readOnly: true
+          readinessProbe:
+            exec:
+              command: ["test", "-f", "/opt/csc581-model/READY"]
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 5m, memory: 8Mi }
+            limits: { cpu: 20m, memory: 32Mi }
+      volumes:
+        - name: model-cache
+          hostPath:
+            path: /opt/csc581-model
+            type: DirectoryOrCreate
