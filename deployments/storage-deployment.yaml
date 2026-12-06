@@ -6,7 +6,11 @@ metadata:
     app: storage
     project: csc581-pipeline
 spec:
+<<<<<<< HEAD
   replicas: 1   
+=======
+  replicas: 1   # single replica: emptyDir is per-Pod, so data is NOT shared or persistent
+>>>>>>> 445995ee826a55f88249f05fa30ea95ba2dbf097
   strategy:
     type: Recreate   # old Pod releases the volume before the new one mounts it
   selector:
