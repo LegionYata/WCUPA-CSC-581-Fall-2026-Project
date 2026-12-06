@@ -1,4 +1,4 @@
-"""storage service: simple object store over an emptyDir volume.
+"""storage service: simple object store over a PersistentVolume (PVC `storage-pvc`, mounted at /data).
 """
 import os
 import re

@@ -6,13 +6,9 @@ metadata:
     app: storage
     project: csc581-pipeline
 spec:
-<<<<<<< HEAD
-  replicas: 1   
-=======
-  replicas: 1   # single replica: emptyDir is per-Pod, so data is NOT shared or persistent
->>>>>>> 445995ee826a55f88249f05fa30ea95ba2dbf097
+  replicas: 1
   strategy:
-    type: Recreate   # old Pod releases the volume before the new one mounts it
+    type: Recreate
   selector:
     matchLabels:
       app: storage
@@ -22,8 +18,6 @@ spec:
         app: storage
         project: csc581-pipeline
     spec:
-      # Pin to the node that holds the hostPath PV (persistence/storage-pv.yaml),
-      # so a restarted or recreated Pod remounts the same data.
       nodeSelector:
         kubernetes.io/hostname: node2
       containers:
@@ -44,7 +38,7 @@ spec:
               mountPath: /app
               readOnly: true
             - name: data
-              mountPath: /data   # raw/ uploads, processed/ outputs, results/ prediction JSON
+              mountPath: /data
           readinessProbe:
             httpGet: { path: /healthz, port: 8083 }
             initialDelaySeconds: 3
@@ -62,4 +56,4 @@ spec:
             name: pipeline-code
         - name: data
           persistentVolumeClaim:
-            claimName: storage-pvc   # persistent
+            claimName: storage-pvc
