@@ -1,7 +1,7 @@
 # CSC 581 Project – Core Implementation
 
 This project introduces a Kubernetes object-detection pipeline running on an RKE2 cluster (FABRIC testbed, provisioned with `rke2(cluster).ipynb`).
- **There is no persistence yet**: storage uses `emptyDir`.
+ **Persistence is implemented**: storage uses a PersistentVolumeClaim (storage-pvc, 5Gi) backed by a PersistentVolume (storage-pv, hostPath /mnt/csc581-storage) on node2.
 
 ## Architecture
 
@@ -14,7 +14,7 @@ This project introduces a Kubernetes object-detection pipeline running on an RKE
 | upload-api | Deployment | 1 | `upload-api-svc` (NodePort 30080) | 8080 |
 | preprocessor | Deployment | 1 | `preprocessor-svc` (ClusterIP) | 8081 |
 | inference + access-logger sidecar | Deployment | 3 | `inference-svc` (ClusterIP) | 8082 |
-| storage (emptyDir) | Deployment | 1 | `storage-svc` (ClusterIP) | 8083 |
+| storage (PVC storage-pvc) | Deployment | 1 | `storage-svc` (ClusterIP) | 8083 |
 
 Services find each other through Kubernetes DNS (for example `http://inference-svc:8082`). All inter-service calls use timeouts and retries.
 
@@ -23,8 +23,8 @@ Services find each other through Kubernetes DNS (for example `http://inference-s
 ```
 Main Component Files:
 app/          Python source for the 4 services (+ common.py as a helper)
-configmaps/   pipeline-code-configmap.yaml
-deployments/  upload-api-deployment.yaml, preprocessor-deployment.yaml, inference-deployment.yaml, storage-deployment.yaml
+configmaps/   pipeline-code-configmap.yaml, persistance_storage/ storage-pv.yaml, storage-pvc.yaml
+deployments/  upload-api-deployment.yaml, preprocessor-deployment.yaml, inference-deployment.yaml, storage-deployment.yaml, model-cache-daemonset.yaml
 services/     upload-api-svc, preprocessor-svc, inference-svc, storage-svc .yaml
 scripts/      test-pipeline.sh, make-configmap.sh, process-images.sh
 
@@ -82,5 +82,5 @@ Each inference Pod runs an access-logger sidecar (busybox) next to the inference
 
 ## Known limitations 
 
-- Deleting the storage Pod erases all uploads and results, because `emptyDir` only lasts for a short time. With A PersistentVolumeClaim that can help with saving the data.
-- Inference is a placeholder until MobileNet-SSD is integrated.
+- Deleting the storage Pod does not erase uploads or results: the data lives on the PersistentVolumeClaim (storage-pvc), and the replacement Pod remounts it on node2.
+- Inference runs the real MobileNet-SSD model (OpenCV DNN, Caffe), served from the model-cache DaemonSet.
