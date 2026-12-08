@@ -8,6 +8,9 @@ This project introduces a Kubernetes object-detection pipeline running on an RKE
 
 <img src="architecture/CSC-581-Diagram-Report (No Fig. Label ) Final Version.jpg" width="850">
 
+### Data Flow Diagram
+
+<img src="architecture/CSC-581-Diagram-Report-2 Final Version.jpg" width="850">
 
 | Component | Kind | Replicas | Service | Port |
 |---|---|---:|---|---:|
