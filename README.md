@@ -74,11 +74,25 @@ kubectl delete pod <one-inference-pod-name>
 kubectl get pods -l app=inference -w
 kubectl get deploy inference
 ```
-### Evidence 1:
-<img src="evidence/evidence1.png" width="650">
+### Evidence 1: Overview of the Cluster
+<img src="evidence/01_nodes.png" width="650">
+<img src="evidence/02_overview_ds_deploy_pods_svc.png" width="650">
+<img src="evidence/03_storageclass_pv_pvc.png" width="650">
 
-### Evidence 2 (Self Healing):
-<img src="evidence/evidence2_self_healing.png" width="650">
+### Evidence 2 End-to-end detections:
+<img src="evidence/04a_e2e_detections_dog_eagle.png" width="650">
+<img src="evidence/04b_e2e_detections_eagle_horses_person.png" width="650">
+
+### Evidence 3: Sidecar, logs and metrics
+<img src="evidence/05_sidecar_access_logger.png" width="650">
+<img src="evidence/06_inference_logs.png" width="650">
+<img src="evidence/07_metrics_top.png" width="650">
+<img src="evidence/08_probes_resources.png" width="650">
+
+### Evidence 4: Persistence, self-healing and scaling
+<img src="evidence/09_persistence_test.png" width="650">
+<img src="evidence/10_self_healing.png" width="650">
+<img src="evidence/11_scaling.png" width="650">
 
 ## Sidecar rationale
 Each inference Pod runs an access-logger sidecar (busybox) next to the inference container. The two containers share an emptyDir volume: inference appends one line for every request. The sidecar streams that file to stdout so you can read it with `kubectl logs <pod> -c access-logger`. The request logging stays separate from the inference code. You can also replace or upgrade the logger such as a metrics exporter, without changing or restarting the model container. On which the logs show any of the three replicas served each request.
