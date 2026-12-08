@@ -37,9 +37,10 @@ templates/    Templates for the .yml files
 home/fabric   entrypoint.sh (.sh file to run the jupyter notebooker cluster for verification.)
 
 Other Files:
-architecture/ Image of the architecture it'self
+architecture/ Figure 1 architecture diagram and Figure 2 data-flow diagram
 images/       Folder to place images for processing through the pipeline
-technical_report_Yates.pdf Technical report of the overall goal and background of the project.
+evidence/ Screenshots proving the live run (nodes, detections, persistence, self-healing, scaling)
+technical_report_Yates.pdf Final technical report
 ```
 
 ## Steps to Deploy (Only in node1)
