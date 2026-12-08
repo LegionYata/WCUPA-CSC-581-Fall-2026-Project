@@ -40,7 +40,7 @@ Other Files:
 architecture/ Figure 1 architecture diagram and Figure 2 data-flow diagram
 images/       Folder to place images for processing through the pipeline
 evidence/ Screenshots proving the live run (nodes, detections, persistence, self-healing, scaling)
-technical_report_Yates.pdf Final technical report
+technical_report_Final_Yates.pdf Final technical report
 ```
 
 ## Steps to Deploy (Only in node1)
