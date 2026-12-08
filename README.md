@@ -26,7 +26,8 @@ Services find each other through Kubernetes DNS (for example `http://inference-s
 ```
 Main Component Files:
 app/          Python source for the 4 services (+ common.py as a helper)
-configmaps/   pipeline-code-configmap.yaml, persistance_storage/ storage-pv.yaml, storage-pvc.yaml
+configmaps/   pipeline-code-configmap.yaml 
+persistance_storage/ storage-pv.yaml, storage-pvc.yaml
 deployments/  upload-api-deployment.yaml, preprocessor-deployment.yaml, inference-deployment.yaml, storage-deployment.yaml, model-cache-daemonset.yaml
 services/     upload-api-svc, preprocessor-svc, inference-svc, storage-svc .yaml
 scripts/      test-pipeline.sh, make-configmap.sh, process-images.sh
