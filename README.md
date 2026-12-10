@@ -50,6 +50,7 @@ technical_report_Final_Yates.pdf Final technical report
 kubectl apply -f configmaps/
 kubectl apply -f deployments/
 kubectl apply -f services/
+kubectl apply -f persistance_storage/
 kubectl get deploy,pods,svc -o wide 
 ```
 
