@@ -17,6 +17,7 @@ This project introduces a Kubernetes object-detection pipeline running on an RKE
 | upload-api | Deployment | 1 | `upload-api-svc` (NodePort 30080) | 8080 |
 | preprocessor | Deployment | 1 | `preprocessor-svc` (ClusterIP) | 8081 |
 | inference + access-logger sidecar | Deployment | 3 | `inference-svc` (ClusterIP) | 8082 |
+| model-cache| DaemonSet | 1 per node | --- | ---
 | storage (PVC storage-pvc) | Deployment | 1 | `storage-svc` (ClusterIP) | 8083 |
 
 Services find each other through Kubernetes DNS (for example `http://inference-svc:8082`). All inter-service calls use timeouts and retries.
